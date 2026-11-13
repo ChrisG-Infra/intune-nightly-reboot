@@ -1,0 +1,6 @@
+# Normalize line endings to LF in the repo; works on Windows now and Linux later
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.pfx binary

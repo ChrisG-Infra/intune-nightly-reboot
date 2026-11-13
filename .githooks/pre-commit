@@ -1,0 +1,10 @@
+#!/bin/sh
+# Blocks the commit if gitleaks finds a secret in the staged changes.
+# Enable per repo with:  git config core.hooksPath .githooks
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks not found on PATH. Install it, or the commit is blocked." >&2
+  exit 1
+fi
+
+gitleaks git --pre-commit --redact --staged --verbose
