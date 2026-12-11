@@ -174,10 +174,8 @@ Describe 'Get-GraphCollection' {
 Describe 'Get-TargetGroupDeviceId' {
     It 'asks for device members with eventual consistency and drops empty IDs' {
         Mock Get-GraphCollection {
-            , @(
-                [pscustomobject]@{ id = 'o1'; deviceId = 'aaa' }
-                [pscustomobject]@{ id = 'o2'; deviceId = $null }
-            )
+            [pscustomobject]@{ id = 'o1'; deviceId = 'aaa' }
+            [pscustomobject]@{ id = 'o2'; deviceId = $null }
         } -ParameterFilter { $ExtraHeaders['ConsistencyLevel'] -eq 'eventual' -and $Uri -like '*/transitiveMembers/microsoft.graph.device*' }
 
         $ids = @(Get-TargetGroupDeviceId -GroupId '11111111-1111-1111-1111-111111111111' -Token 't')
@@ -189,12 +187,10 @@ Describe 'Get-TargetGroupDeviceId' {
 Describe 'Invoke-Main' {
     BeforeEach {
         Mock Get-ManagedIdentityToken { 'fake-token' }
-        Mock Get-TargetGroupDeviceId { , @('aaa', 'bbb') }
+        Mock Get-TargetGroupDeviceId { 'aaa'; 'bbb' }
         Mock Get-IntuneManagedDevice {
-            , @(
-                New-TestDevice -Id 'm1' -Name 'LAB-WIN-01' -AadId 'aaa' -LastSync ([datetime]::UtcNow.ToString('o'))
-                New-TestDevice -Id 'm2' -Name 'LAB-WIN-02' -AadId 'bbb' -LastSync ([datetime]::UtcNow.ToString('o'))
-            )
+            New-TestDevice -Id 'm1' -Name 'LAB-WIN-01' -AadId 'aaa' -LastSync ([datetime]::UtcNow.ToString('o'))
+            New-TestDevice -Id 'm2' -Name 'LAB-WIN-02' -AadId 'bbb' -LastSync ([datetime]::UtcNow.ToString('o'))
         }
         Mock Invoke-DeviceReboot { [pscustomobject]@{ Status = 'Sent'; Error = $null } }
 
@@ -233,7 +229,7 @@ Describe 'Invoke-Main' {
     }
 
     It 'does nothing when the group has no devices' {
-        Mock Get-TargetGroupDeviceId { , @() }
+        Mock Get-TargetGroupDeviceId { }
         $output = Invoke-Main @script:baseArgs -Mode Reboot -WarningAction SilentlyContinue
         Should -Invoke Get-IntuneManagedDevice -Times 0 -Exactly
         Should -Invoke Invoke-DeviceReboot -Times 0 -Exactly

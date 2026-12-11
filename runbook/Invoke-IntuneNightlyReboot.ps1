@@ -166,10 +166,11 @@ function Get-GraphCollection {
     $next = $Uri
     while ($next) {
         $page = Invoke-GraphRequest -Method Get -Uri $next -Token $Token -ExtraHeaders $ExtraHeaders
-        foreach ($item in @($page.value)) { $items.Add($item) }
+        foreach ($item in @($page.value)) { if ($null -ne $item) { $items.Add($item) } }
         $next = $page.'@odata.nextLink'
     }
-    return , $items.ToArray()
+    # Emit items one by one; callers wrap the call in @() to get an array.
+    $items.ToArray()
 }
 
 function Get-TargetGroupDeviceId {
@@ -182,9 +183,9 @@ function Get-TargetGroupDeviceId {
 
     # OData cast + $select are advanced queries: they need ConsistencyLevel and $count.
     $uri = "$script:GraphBaseUri/groups/$GroupId/transitiveMembers/microsoft.graph.device?`$select=id,deviceId&`$count=true&`$top=999"
-    $members = Get-GraphCollection -Uri $uri -Token $Token -ExtraHeaders @{ ConsistencyLevel = 'eventual' }
+    $members = @(Get-GraphCollection -Uri $uri -Token $Token -ExtraHeaders @{ ConsistencyLevel = 'eventual' })
 
-    return , @($members | Where-Object { $_.deviceId } | ForEach-Object { [string]$_.deviceId })
+    $members | Where-Object { $_.deviceId } | ForEach-Object { [string]$_.deviceId }
 }
 
 function Get-IntuneManagedDevice {
@@ -193,7 +194,7 @@ function Get-IntuneManagedDevice {
 
     $select = 'id,deviceName,operatingSystem,azureADDeviceId,lastSyncDateTime,isSupervised'
     $uri = "$script:GraphBaseUri/deviceManagement/managedDevices?`$select=$select"
-    return , (Get-GraphCollection -Uri $uri -Token $Token)
+    Get-GraphCollection -Uri $uri -Token $Token
 }
 
 function Select-RebootTarget {
@@ -314,7 +315,7 @@ function Invoke-Main {
     $allowedOs = @($AllowedOperatingSystems -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
     $token = Get-ManagedIdentityToken
-    $groupDeviceIds = Get-TargetGroupDeviceId -GroupId $TargetGroupId -Token $token
+    $groupDeviceIds = @(Get-TargetGroupDeviceId -GroupId $TargetGroupId -Token $token)
 
     if ($groupDeviceIds.Count -eq 0) {
         Write-Warning 'Target group has no device members. Nothing to do.'
@@ -322,7 +323,7 @@ function Invoke-Main {
         return
     }
 
-    $managedDevices = Get-IntuneManagedDevice -Token $token
+    $managedDevices = @(Get-IntuneManagedDevice -Token $token)
     $decisions = @(Select-RebootTarget -ManagedDevices $managedDevices -GroupDeviceIds $groupDeviceIds `
             -AllowedOperatingSystems $allowedOs -StaleSyncDays $StaleSyncDays)
     $targets = @($decisions | Where-Object Decision -eq 'Target')
