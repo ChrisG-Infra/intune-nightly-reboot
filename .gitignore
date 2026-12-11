@@ -24,3 +24,6 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# Local deployment parameters
+*.local.bicepparam
